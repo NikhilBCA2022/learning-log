@@ -1,0 +1,143 @@
+Day 20 — Modular Terraform Dev & Prod Infrastructure
+Project overview
+This project demonstrates how to organize AWS infrastructure as code using reusable Terraform modules, separate Dev and Prod configurations, S3 remote state, and GitHub Actions with AWS OIDC authentication.
+
+Important deployment status: Terraform configuration was initialized, formatted, validated, and planned successfully. The saved plans showed 12 resources to add in Dev and 12 in Prod. Terraform Apply was intentionally not run, so these 24 planned infrastructure resources were not created by this project. This avoided EC2, EBS, and public IPv4 charges.
+Architecture
+
+The architecture contains two separate environment configurations:
+Environment	VPC CIDR	Public subnet	Private subnet
+Dev	10.0.0.0/16	10.0.1.0/24	10.0.2.0/24
+Prod	10.1.0.0/16	10.1.1.0/24	10.1.2.0/24
+
+
+Each environment's Terraform configuration defines:
+- One VPC
+- One public and one private subnet
+- One Internet Gateway
+- Public and private route tables
+- A Security Group
+- One public and one private t3.micro EC2 instance
+These are planned configurations, not deployed AWS resources. The private subnet has no NAT Gateway in this lab, so its instance does not have general outbound internet access. The Security Group currently has no inbound rules.
+Repository structure
+.
+├── .github/
+│   └── workflows/
+│       └── terraform.yml
+├── environments/
+│   ├── dev/
+│   │   ├── backend.tf
+│   │   ├── main.tf
+│   │   ├── outputs.tf
+│   │   ├── variables.tf
+│   │   └── .terraform.lock.hcl
+│   └── prod/
+│       ├── backend.tf
+│       ├── main.tf
+│       ├── outputs.tf
+│       ├── variables.tf
+│       └── .terraform.lock.hcl
+└── modules/
+    ├── vpc/
+    ├── subnet/
+    ├── igw/
+    ├── route-table/
+    ├── security-group/
+    └── ec2/
+Each environment is a separate Terraform root configuration and uses the same reusable modules with different input values.
+Remote state
+Terraform state is stored in an S3 bucket:
+
+nikhil-day20-tfstate-113903681860
+
+The environments use separate state keys:
+- Dev: day20/dev/terraform.tfstate
+- Prod: day20/prod/terraform.tfstate
+The bucket has versioning, server-side encryption, and public access blocking enabled. The backend uses Terraform's S3 native lock-file mechanism (use_lockfile = true).
+
+Remote state is important because it gives the team a shared state location and helps prevent concurrent state operations from corrupting the state.
+GitHub Actions workflow
+Workflow file: .github/workflows/terraform.yml
+
+The workflow has three main stages:
+1. Validate
+For both Dev and Prod:
+- Checks formatting with terraform fmt -check -recursive.
+- Initializes Terraform without connecting to the remote backend (terraform init -backend=false).
+- Checks configuration with terraform validate.
+2. Plan
+On pushes to main:
+- GitHub Actions obtains temporary AWS credentials using OIDC.
+- Terraform initializes the environment's S3 backend.
+- terraform plan -out=tfplan creates a saved plan.
+- The plan is uploaded as a GitHub Actions artifact.
+The Dev and Prod plans run separately using a matrix.
+3. Apply (manual, gated)
+The workflow contains a manual workflow_dispatch input named apply. The Apply job is conditional on that input being true and uses the GitHub Environment named terraform-apply.
+
+The environment is restricted to the main branch. Required reviewer approval was not configured in this practice run. The Apply job was not run.
+
+Before any real deployment, inspect the saved plan and configure appropriate deployment approval controls.
+AWS OIDC and IAM — what each component means
+GitHub Actions needs an AWS identity to read/write the Terraform state and create or manage AWS resources during a deployment. Instead of storing long-lived AWS access keys in GitHub, this project uses OpenID Connect (OIDC).
+
+The authentication flow is:
+1. A GitHub Actions job requests an OIDC token from GitHub.
+2. AWS IAM checks the token's issuer, audience, and subject against the IAM OIDC provider and role trust policy.
+3. If the conditions match, AWS STS allows the job to assume the role using AssumeRoleWithWebIdentity.
+4. The job receives temporary AWS credentials.
+5. Those credentials are limited by the permissions attached to the IAM role.
+OIDC provider
+The AWS IAM OIDC provider registers GitHub's token issuer:
+
+https://token.actions.githubusercontent.com
+
+It tells AWS to trust tokens issued by GitHub Actions, subject to the role's trust policy.
+IAM role
+Role name: GitHubActionsTerraformRole
+
+An IAM role is an identity that a trusted workload can temporarily assume. GitHub Actions assumes this role; it does not use the Ubuntu EC2 machine's own credentials.
+Trust policy — WHO can assume the role?
+The role's trust policy specifies:
+- The trusted identity provider: GitHub Actions OIDC.
+- The allowed action: sts:AssumeRoleWithWebIdentity.
+- The expected audience: sts.amazonaws.com.
+- The permitted repository/branch or GitHub Environment subject.
+The policy was written to allow the repository's main branch for planning and the terraform-apply GitHub Environment for the gated Apply job.
+Permissions policy — WHAT can the role do?
+The inline policy TerraformInfrastructurePermissions grants the role permissions for the lab's current scope:
+- EC2/VPC describe and management operations used by the configuration.
+- Read/write/delete access to the Dev and Prod Terraform state objects in the designated S3 bucket.
+- S3 bucket listing constrained to the relevant state prefixes.
+The current policy is a learning-project policy, not a complete production least-privilege policy. Review and narrow it before production use, and extend it when adding services such as ALB, Auto Scaling, or RDS.
+Repository variable
+The repository variable AWS_ROLE_ARN stores the IAM role ARN. The workflow reads it using:
+role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+A role ARN is not an access key or secret. No long-lived AWS access key is stored in GitHub for this workflow.
+Validation results
+Both environment configurations passed:
+- terraform fmt
+- terraform init
+- terraform validate
+GitHub Actions successfully ran the Validate and Plan jobs for both environments. The plans reported:
+Environment	Add	Change	Destroy
+Dev	12	0	0
+Prod	12	0	0
+Total	24	0	0
+
+
+The saved plans are proposals, not proof that the infrastructure exists. No Apply was run.
+Key learning outcomes
+- Reused Terraform modules instead of duplicating resource definitions.
+- Separated Dev and Prod using different root configurations, variable values, and state keys.
+- Configured S3 remote state with versioning and native lock files.
+- Built a GitHub Actions workflow for formatting, validation, and planning.
+- Configured AWS OIDC so GitHub Actions can obtain temporary credentials without storing long-lived AWS keys.
+- Learned the difference between an OIDC provider, IAM role, trust policy, permissions policy, and GitHub repository variable.
+- Reviewed Terraform plans before deployment and deliberately avoided Apply to prevent unnecessary AWS charges.
+Cost and safety notes
+- terraform plan does not create the planned EC2/VPC infrastructure.
+- Do not run terraform apply unless you have reviewed the plan and explicitly decided to incur the costs.
+- The S3 state bucket itself may incur storage/request charges.
+- The IAM OIDC provider and IAM role do not incur an hourly compute charge.
+- The current setup is a learning lab, not a production-ready landing zone.
