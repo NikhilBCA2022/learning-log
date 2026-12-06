@@ -1,0 +1,187 @@
+# Day 22 – Azure DevOps Basics
+
+## Overview
+
+Implemented a Continuous Integration (CI) pipeline using Azure DevOps for a Spring Boot application built with Maven.
+
+This hands-on exercise covered Azure Boards, Azure Repos and Azure Pipelines, including repository integration, YAML pipeline configuration, automated testing and build verification.
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Azure Boards | Work item and task tracking |
+| Azure Repos | Git repository management |
+| Azure Pipelines | CI/CD automation |
+| Java 21 | Application development and build environment |
+| Maven | Build automation and dependency management |
+| Spring Boot | Java application framework |
+| Ubuntu | Pipeline execution environment |
+| Git | Version control |
+
+## Architecture
+
+```text
+GitHub Repository
+       |
+       | Import Repository
+       v
+Azure Repos
+       |
+       | Push / Commit
+       v
+Azure Pipelines
+       |
+       v
+Microsoft-hosted Ubuntu Agent
+       |
+       v
+Configure Java 21
+       |
+       v
+Maven Build and Test
+       |
+       v
+Package Spring Boot Application
+       |
+       v
+Pipeline Result: SUCCESS
+```
+
+## Implementation
+
+### 1. Azure DevOps Project
+
+- Created a private Azure DevOps project named `devops-day22`.
+- Explored Azure Boards, Azure Repos and Azure Pipelines.
+- Created an Azure Boards work item: `Learn Azure DevOps basics`.
+- Work item ID: `#2`.
+
+### 2. Azure Repos
+
+- Imported the public GitHub repository `NikhilBCA2022/jenkins-maven-demo`.
+- Explored repository files and Git integration.
+- Created and committed a README documenting the pipeline implementation.
+- Linked the README commit to Azure Boards Issue #2.
+
+### 3. Azure Pipelines
+
+Created a YAML-based CI pipeline using a Microsoft-hosted Ubuntu agent.
+
+**Pipeline configuration:**
+
+- Trigger: `main` branch.
+- Agent pool: Microsoft-hosted.
+- Virtual machine image: `ubuntu-latest`.
+- Java version: 21.
+- Build tool: Maven.
+
+**Maven build command:**
+
+```bash
+mvn -B clean package
+```
+
+The command:
+- `mvn`: Executes Maven.
+- `-B`: Runs Maven in batch mode.
+- `clean`: Removes previous build output.
+- `package`: Compiles, tests and packages the application.
+
+### 4. Pipeline Execution
+
+The pipeline successfully executed the following operations:
+
+1. Checked out the source code.
+2. Configured Java 21.
+3. Downloaded Maven dependencies.
+4. Executed the Maven build.
+5. Ran automated tests.
+6. Packaged the Spring Boot application.
+
+### 5. Test Results
+
+```text
+Tests run: 1
+Failures: 0
+Errors: 0
+Skipped: 0
+
+BUILD SUCCESS
+```
+
+**Build artifact:**
+
+```text
+demo-0.0.1-SNAPSHOT.jar
+```
+
+The Spring Boot application was successfully packaged.
+
+## Azure Boards Integration
+
+- Created work item #2.
+- Linked the README commit to the work item through the Development section.
+- Verified the associated commit.
+- Updated the work item state to Done.
+
+## CI/CD Concepts Learned
+
+### Hosted vs Self-hosted Agents and Runners
+
+| Azure Pipelines | GitHub Actions |
+|---|---|
+| Agent | Runner |
+| Microsoft-hosted agent | GitHub-hosted runner |
+| Self-hosted agent | Self-hosted runner |
+
+### CI/CD Platform Comparison
+
+| Feature | Azure Pipelines | GitHub Actions | GitLab CI/CD | Jenkins |
+|---|---|---|---|---|
+| Configuration | azure-pipelines.yml | GitHub workflow YAML | .gitlab-ci.yml | Jenkinsfile |
+| Execution | Agents | Runners | Runners | Agents/nodes |
+| Secrets | Pipeline variables | GitHub Secrets | CI/CD Variables | Credentials plugin |
+| Hosted execution | Microsoft-hosted | GitHub-hosted | GitLab-hosted | Self-managed infrastructure |
+| Self-hosted execution | Supported | Supported | Supported | Supported |
+| Pipeline syntax | YAML | YAML | YAML | Groovy-based pipeline syntax |
+
+### Self-hosted Runner Concepts
+
+Learned how to:
+
+- Configure a self-hosted runner on an AWS EC2 instance.
+- Install required dependencies such as Docker.
+- Register a machine with a CI/CD platform.
+- Execute pipeline jobs on privately managed infrastructure.
+- Understand runner availability and failure scenarios.
+- Use multiple runners for improved availability.
+- Understand ephemeral runners and Auto Scaling.
+
+## Key Learnings
+
+1. Understanding the Azure DevOps ecosystem.
+2. Importing GitHub repositories into Azure Repos.
+3. Creating YAML-based CI pipelines.
+4. Configuring Java and Maven in pipeline environments.
+5. Running automated tests through CI.
+6. Understanding hosted and self-hosted agents.
+7. Understanding CI/CD platform differences.
+8. Linking Azure Boards work items with development commits.
+9. Understanding runner availability and high availability.
+
+## Outcome
+
+Successfully implemented a working Azure DevOps CI pipeline that builds, tests and packages a Spring Boot application.
+
+The pipeline completed successfully, with one automated test passing and zero failures.
+
+## Proof of Work
+
+- Azure DevOps project: `devops-day22`
+- Azure Boards work item: `#2`
+- Azure Repos: `jenkins-maven-demo` imported repository
+- Pipeline execution: Successful
+- Automated tests: 1 passed
+- README commit linked to Azure Boards
+- Work item state: Done
